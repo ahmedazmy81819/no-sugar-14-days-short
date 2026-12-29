@@ -59,7 +59,7 @@ def get_audio_duration(path: str) -> float:
 
 def concat_audio_files(chunk_paths: list[str], out_path: str):
     """Merge chunk mp3 files in order using ffmpeg concat demuxer."""
-    list_file = "/tmp/opencode/chunks_list.txt"
+    list_file = "chunks/chunks_list.txt"
     with open(list_file, "w") as f:
         for p in chunk_paths:
             f.write(f"file '{os.path.abspath(p)}'\n")
@@ -101,10 +101,12 @@ async def main():
     html_path = os.path.abspath("index.html")
 
     # --- Step 1: Generate each chunk separately ---
+    chunks_dir = Path("chunks")
+    chunks_dir.mkdir(exist_ok=True)
     print(f"1) Generating {len(CHUNKS)} voice chunks with {VOICE} @ {RATE}...")
     chunk_paths = []
     for idx, text in enumerate(CHUNKS, start=1):
-        chunk_path = f"/tmp/opencode/chunk_{idx:02d}.mp3"
+        chunk_path = str(chunks_dir / f"chunk_{idx:02d}.mp3")
         print(f"   Chunk {idx}/{len(CHUNKS)}: generating...")
         await generate_chunk_with_retry(text, chunk_path)
         print(f"   Chunk {idx}/{len(CHUNKS)} done.")
