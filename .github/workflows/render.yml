@@ -20,7 +20,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          pip install edge-tts playwright
+          pip install --upgrade edge-tts playwright
           playwright install chromium
           playwright install-deps chromium
 
