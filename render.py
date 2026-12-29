@@ -1,7 +1,7 @@
 import asyncio
+import json
 import os
 import subprocess
-import time
 from pathlib import Path
 import edge_tts
 from playwright.async_api import async_playwright
@@ -12,7 +12,8 @@ FPS = 30
 WIDTH, HEIGHT = 1080, 1920
 DURATION = 38.0  # minimum duration in seconds
 
-# 6 sentences — one per scene
+# 6 sentences — one per scene.
+# They are joined with a space to send as one TTS request (one connection).
 CHUNKS = [
     "اليوم التالت هو الأصعب... بس شوف إيه اللي بيحصل لجسمك في اليوم العاشر.",
     "في أول يوم، جسمك بيستغرب. مستوى الأنسولين بيبدأ يهدى، وهتحس بجوع خفيف ناحية أي حاجة مسكرة.",
@@ -22,24 +23,112 @@ CHUNKS = [
     "وفي اليوم الـ 14، مش بس بتخسر مية محبوسة وبتشوف فرق في جسمك... إنت حرفياً بتسترجع تحكمك في شهيتك.",
 ]
 
+FULL_SCRIPT = " ".join(CHUNKS)
 
-async def generate_chunk_with_retry(text: str, out_path: str, retries: int = 5):
-    """Generate a single voice chunk via edge-tts with retry on failure."""
+
+async def generate_voice_with_retry(out_mp3: str, out_words: str, retries: int = 7):
+    """
+    Generate the full script in one TTS connection and save word-boundary events.
+    One connection = much less chance of being rate-limited mid-way.
+    """
     for attempt in range(1, retries + 1):
         try:
-            communicate = edge_tts.Communicate(text, VOICE, rate=RATE)
-            await communicate.save(out_path)
-            return  # success
+            communicate = edge_tts.Communicate(FULL_SCRIPT, VOICE, rate=RATE)
+            words = []
+            audio_chunks = []
+            async for event in communicate.stream():
+                if event["type"] == "audio":
+                    audio_chunks.append(event["data"])
+                elif event["type"] == "WordBoundary":
+                    words.append(
+                        {
+                            "text": event["text"],
+                            "offset_ms": event["offset"] / 10_000,  # 100-ns → ms
+                            "duration_ms": event["duration"] / 10_000,
+                        }
+                    )
+            # Write audio
+            with open(out_mp3, "wb") as f:
+                for chunk in audio_chunks:
+                    f.write(chunk)
+            # Write word timings
+            with open(out_words, "w", encoding="utf-8") as f:
+                json.dump(words, f, ensure_ascii=False, indent=2)
+            print(f"   Full voice generated ({len(words)} word events).")
+            return
         except Exception as e:
             print(f"  Attempt {attempt}/{retries} failed: {e}")
             if attempt < retries:
-                wait = 2 * attempt
+                wait = 3 * attempt
                 print(f"  Waiting {wait}s before retry...")
                 await asyncio.sleep(wait)
             else:
                 raise RuntimeError(
-                    f"Chunk failed after {retries} attempts. Last error: {e}\nText: {text}"
+                    f"Voice generation failed after {retries} attempts. Last error: {e}"
                 )
+
+
+def find_chunk_boundaries(words: list[dict], chunks: list[str]) -> list[float]:
+    """
+    Return a list of start-times (in seconds) for each chunk, derived from
+    word-boundary events. We locate the first word of each chunk inside the
+    word list and use its offset.
+    """
+    starts = []
+    word_idx = 0
+    for chunk in chunks:
+        # Normalise chunk to its first meaningful word for matching
+        first_word = chunk.strip().split()[0].strip(".,؟!...")
+        # Scan forward in the word list for a word that starts with this token
+        for i in range(word_idx, len(words)):
+            w = words[i]["text"].strip(".,؟!... ")
+            if w.startswith(
+                first_word[:4]
+            ):  # match on first 4 chars (robust to diacritics)
+                starts.append(words[i]["offset_ms"] / 1000.0)
+                word_idx = i + 1
+                break
+        else:
+            # Fallback: evenly distribute if match fails
+            starts.append(0.0 if not starts else starts[-1] + 5.0)
+    return starts
+
+
+def split_audio_by_chunks(
+    full_mp3: str, chunks: list[str], words: list[dict], chunks_dir: Path
+) -> list[str]:
+    """
+    Split full_mp3 into one mp3 per chunk using the word-boundary start times.
+    Returns list of chunk file paths.
+    """
+    total_dur = get_audio_duration(full_mp3)
+    starts = find_chunk_boundaries(words, chunks)
+    # End of each chunk = start of next (last chunk ends at total duration)
+    ends = starts[1:] + [total_dur]
+
+    paths = []
+    for idx, (start, end) in enumerate(zip(starts, ends), start=1):
+        out = str(chunks_dir / f"chunk_{idx:02d}.mp3")
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                full_mp3,
+                "-ss",
+                f"{start:.3f}",
+                "-to",
+                f"{end:.3f}",
+                "-c",
+                "copy",
+                out,
+            ],
+            check=True,
+            capture_output=True,
+        )
+        print(f"   Chunk {idx}/{len(chunks)} split: {start:.2f}s → {end:.2f}s")
+        paths.append(out)
+    return paths
 
 
 def get_audio_duration(path: str) -> float:
@@ -55,30 +144,6 @@ def get_audio_duration(path: str) -> float:
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
     return float(res.stdout.strip())
-
-
-def concat_audio_files(chunk_paths: list[str], out_path: str):
-    """Merge chunk mp3 files in order using ffmpeg concat demuxer."""
-    list_file = "chunks/chunks_list.txt"
-    with open(list_file, "w") as f:
-        for p in chunk_paths:
-            f.write(f"file '{os.path.abspath(p)}'\n")
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            list_file,
-            "-c",
-            "copy",
-            out_path,
-        ],
-        check=True,
-    )
 
 
 async def render_frames(html_path: str, frames_dir: Path, duration: float):
@@ -97,28 +162,28 @@ async def render_frames(html_path: str, frames_dir: Path, duration: float):
 
 async def main():
     audio_file = "voice.mp3"
+    words_file = "voice_words.json"
+    chunks_dir = Path("chunks")
+    chunks_dir.mkdir(exist_ok=True)
     frames_dir = Path("frames")
     html_path = os.path.abspath("index.html")
 
-    # --- Step 1: Generate each chunk separately ---
-    chunks_dir = Path("chunks")
-    chunks_dir.mkdir(exist_ok=True)
-    print(f"1) Generating {len(CHUNKS)} voice chunks with {VOICE} @ {RATE}...")
-    chunk_paths = []
-    for idx, text in enumerate(CHUNKS, start=1):
-        chunk_path = str(chunks_dir / f"chunk_{idx:02d}.mp3")
-        print(f"   Chunk {idx}/{len(CHUNKS)}: generating...")
-        await generate_chunk_with_retry(text, chunk_path)
-        print(f"   Chunk {idx}/{len(CHUNKS)} done.")
-        chunk_paths.append(chunk_path)
+    # --- Step 1: Generate full voice in ONE connection ---
+    print(f"1) Generating full voice ({len(CHUNKS)} scenes) with {VOICE} @ {RATE}...")
+    await generate_voice_with_retry(audio_file, words_file)
+    full_dur = get_audio_duration(audio_file)
+    print(f"   voice.mp3 total duration: {full_dur:.1f}s")
 
-    # --- Step 2: Merge chunks into voice.mp3 ---
-    print("2) Merging chunks into voice.mp3...")
-    concat_audio_files(chunk_paths, audio_file)
-    print(f"   voice.mp3 ready ({get_audio_duration(audio_file):.1f}s).")
+    # --- Step 2: Split into per-chunk mp3s using word timings ---
+    print(f"2) Splitting voice.mp3 into {len(CHUNKS)} chunk files...")
+    with open(words_file, encoding="utf-8") as f:
+        words = json.load(f)
+    chunk_paths = split_audio_by_chunks(audio_file, CHUNKS, words, chunks_dir)
+    for idx, p in enumerate(chunk_paths, 1):
+        print(f"   Chunk {idx}/{len(CHUNKS)} done: {p}")
 
     # --- Step 3: Render frames ---
-    dur = max(DURATION, get_audio_duration(audio_file) + 0.8)
+    dur = max(DURATION, full_dur + 0.8)
     print(f"3) Rendering {int(dur * FPS)} frames ({dur:.1f}s)...")
     await render_frames(html_path, frames_dir, dur)
 
