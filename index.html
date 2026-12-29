@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحدي 14 يوم بدون سكر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #090b10;
+      color: #f8fafc;
+      font-family: 'Cairo', sans-serif;
+    }
+
+    .canvas {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      background: radial-gradient(circle at 50% 35%, #161d2e 0%, #090b10 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 130px 72px 150px;
+    }
+
+    /* Glow background dynamically shifts per stage */
+    .bg-glow {
+      position: absolute;
+      width: 760px;
+      height: 760px;
+      border-radius: 50%;
+      top: 32%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--accent-glow, rgba(56, 189, 248, 0.2));
+      filter: blur(130px);
+      transition: background 0.6s ease;
+      pointer-events: none;
+    }
+
+    /* Header / Kicker */
+    .header {
+      width: 100%;
+      text-align: center;
+      z-index: 2;
+    }
+    .kicker {
+      display: inline-block;
+      padding: 12px 34px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--accent, #38bdf8);
+      margin-bottom: 44px;
+    }
+
+    /* Timeline Bar */
+    .timeline-wrap {
+      width: 100%;
+      position: relative;
+      padding: 0 20px;
+    }
+    .timeline-track {
+      height: 12px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+    }
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent, #38bdf8), #ffffff);
+      border-radius: 999px;
+      transition: width 0.2s linear, background 0.4s ease;
+    }
+    .timeline-nodes {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 22px;
+      font-size: 26px;
+      font-weight: 800;
+      color: rgba(255,255,255,0.35);
+    }
+    .timeline-nodes span.active {
+      color: #fff;
+      transform: scale(1.18);
+      transition: transform 0.25s ease, color 0.25s ease;
+    }
+
+    /* Center Hero Counter */
+    .hero {
+      z-index: 2;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 20px 0;
+    }
+    .day-label {
+      font-size: 46px;
+      font-weight: 800;
+      color: rgba(255,255,255,0.65);
+      margin-bottom: -10px;
+    }
+    .day-number {
+      font-size: 290px;
+      font-weight: 900;
+      line-height: 0.95;
+      color: #fff;
+      text-shadow: 0 0 60px var(--accent-glow, rgba(56,189,248,0.45));
+      transform: scale(1);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), color 0.4s ease;
+    }
+    .day-number.pop {
+      transform: scale(1.14);
+    }
+    .stage-badge {
+      margin-top: 24px;
+      font-size: 50px;
+      font-weight: 900;
+      color: var(--accent, #38bdf8);
+      min-height: 76px;
+    }
+
+    /* Metrics Card */
+    .metrics {
+      width: 100%;
+      z-index: 2;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 38px;
+      padding: 40px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      backdrop-filter: blur(18px);
+    }
+    .metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 32px;
+      font-weight: 800;
+    }
+    .bar-bg {
+      width: 100%;
+      height: 22px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-val {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
+    }
+
+    /* Captions */
+    .caption-box {
+      width: 100%;
+      min-height: 150px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 20px;
+    }
+    .caption-text {
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1.45;
+      color: #ffffff;
+      text-shadow: 0 8px 30px rgba(0,0,0,0.85);
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas" id="scene">
+    <div class="bg-glow"></div>
+
+    <div class="header">
+      <div class="kicker">تحدي 14 يوم بدون سكر</div>
+      <div class="timeline-wrap">
+        <div class="timeline-track">
+          <div class="timeline-fill" id="tl-fill"></div>
+        </div>
+        <div class="timeline-nodes">
+          <span id="n1">يوم 1</span>
+          <span id="n3">يوم 3</span>
+          <span id="n7">يوم 7</span>
+          <span id="n10">يوم 10</span>
+          <span id="n14">يوم 14</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="day-label" id="day-label">التحدي</div>
+      <div class="day-number" id="day-num">14</div>
+      <div class="stage-badge" id="stage-badge">اليوم التالت هو الأصعب!</div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric-row">
+        <div class="metric-head"><span>⚡ الطاقة</span><span id="v-energy">50%</span></div>
+        <div class="bar-bg"><div class="bar-val" id="b-energy" style="width:50%; background:#38bdf8;"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-head"><span>🧠 التركيز</span><span id="v-focus">50%</span></div>
+        <div class="bar-bg"><div class="bar-val" id="b-focus" style="width:50%; background:#a78bfa;"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-head"><span>✨ البشرة والنوم</span><span id="v-skin">50%</span></div>
+        <div class="bar-bg"><div class="bar-val" id="b-skin" style="width:50%; background:#34d399;"></div></div>
+      </div>
+    </div>
+
+    <div class="caption-box">
+      <div class="caption-text" id="caption">اليوم التالت هو الأصعب...</div>
+    </div>
+  </div>
+
+  <script>
+    const SCENES = [
+      {
+        start: 0.0, end: 3.6, dayLabel: "تحدي", num: "14", badge: "اليوم التالت هو الأصعب!",
+        accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.28)", activeNode: null, progress: 0,
+        energy: 50, focus: 50, skin: 50,
+        caption: "اليوم التالت هو الأصعب... بس شوف إيه اللي بيحصل في اليوم العاشر."
+      },
+      {
+        start: 3.6, end: 9.2, dayLabel: "اليوم", num: "1", badge: "الأنسولين بيهدى",
+        accent: "#facc15", glow: "rgba(250, 204, 21, 0.26)", activeNode: "n1", progress: 12,
+        energy: 42, focus: 48, skin: 50,
+        caption: "في أول يوم، جسمك بيستغرب. مستوى الأنسولين بيبدأ يهدى، وهتحس بجوع خفيف ناحية السكر."
+      },
+      {
+        start: 9.2, end: 16.5, dayLabel: "اليوم", num: "3", badge: "أصعب يوم (الانسحاب)",
+        accent: "#f87171", glow: "rgba(248, 113, 113, 0.34)", activeNode: "n3", progress: 30,
+        energy: 28, focus: 34, skin: 52,
+        caption: "هنا اليوم التالت... صداع، توتر، ومزاج متقلب لأن دماغك بيطالب بالدوبامين."
+      },
+      {
+        start: 16.5, end: 24.0, dayLabel: "اليوم", num: "7", badge: "جسمك بيعمل Reset",
+        accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.32)", activeNode: "n7", progress: 54,
+        energy: 78, focus: 82, skin: 68,
+        caption: "لو عديت اليوم السابع، الطاقة بتثبت طول اليوم وتركيزك بيبقى أحد بكتير."
+      },
+      {
+        start: 24.0, end: 31.5, dayLabel: "اليوم", num: "10", badge: "التغيير بيظهر عليك!",
+        accent: "#34d399", glow: "rgba(52, 211, 153, 0.34)", activeNode: "n10", progress: 78,
+        energy: 88, focus: 90, skin: 92,
+        caption: "وفي اليوم العاشر... النوم أعمق، والالتهاب بيقل فبشرتك بتبدأ تصفي وتنور."
+      },
+      {
+        start: 31.5, end: 40.0, dayLabel: "اليوم", num: "14", badge: "استرجعت تحكمك!",
+        accent: "#10b981", glow: "rgba(16, 185, 129, 0.38)", activeNode: "n14", progress: 100,
+        energy: 98, focus: 96, skin: 98,
+        caption: "في اليوم الـ 14، مش بس بتشوف فرق في جسمك... إنت حرفياً بتسترجع تحكمك في شهيتك."
+      }
+    ];
+
+    let lastNum = "";
+
+    window.setTime = function(t) {
+      const s = SCENES.find(sc => t >= sc.start && t < sc.end) || SCENES[SCENES.length - 1];
+      const root = document.documentElement;
+      root.style.setProperty("--accent", s.accent);
+      root.style.setProperty("--accent-glow", s.glow);
+
+      document.getElementById("day-label").textContent = s.dayLabel;
+      const numEl = document.getElementById("day-num");
+      numEl.textContent = s.num;
+      if (lastNum !== s.num) {
+        numEl.classList.add("pop");
+        setTimeout(() => numEl.classList.remove("pop"), 220);
+        lastNum = s.num;
+      }
+
+      document.getElementById("stage-badge").textContent = s.badge;
+      document.getElementById("caption").textContent = s.caption;
+      document.getElementById("tl-fill").style.width = s.progress + "%";
+
+      ["n1", "n3", "n7", "n10", "n14"].forEach(id => {
+        document.getElementById(id).classList.toggle("active", id === s.activeNode);
+      });
+
+      const setBar = (id, val, color) => {
+        document.getElementById("v-" + id).textContent = val + "%";
+        const b = document.getElementById("b-" + id);
+        b.style.width = val + "%";
+        if (color) b.style.background = color;
+      };
+
+      const barColor = s.accent;
+      setBar("energy", s.energy, barColor);
+      setBar("focus", s.focus, s.energy < 40 ? "#f87171" : "#a78bfa");
+      setBar("skin", s.skin, "#34d399");
+    };
+
+    // Default Frame 0
+    window.setTime(0);
+  </script>
+</body>
+</html>
