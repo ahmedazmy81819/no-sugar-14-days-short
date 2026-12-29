@@ -1,0 +1,72 @@
+{
+  "id": "short-13-no-sugar",
+  "title": "What happens to your body if you quit sugar for 14 days?",
+  "preset": "minimalist",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration_s": 38,
+    "duration_frames": 1140
+  },
+  "palette": {
+    "background": "#FAFAFA",
+    "primary": "#18181B",
+    "secondary": "#71717A",
+    "accent": "#3B82F6",
+    "text": "#18181B"
+  },
+  "beats": [
+    { "id": "hook", "start_s": 0.0, "end_s": 3.4, "from": 0, "durationInFrames": 102, "label": "14-DAY RESET" },
+    { "id": "day1", "start_s": 3.4, "end_s": 10.2, "from": 102, "durationInFrames": 204, "label": "DAY 01" },
+    { "id": "day3", "start_s": 10.2, "end_s": 17.0, "from": 306, "durationInFrames": 204, "label": "DAY 03" },
+    { "id": "day7", "start_s": 17.0, "end_s": 23.8, "from": 510, "durationInFrames": 204, "label": "DAY 07" },
+    { "id": "day10", "start_s": 23.8, "end_s": 30.6, "from": 714, "durationInFrames": 204, "label": "DAY 10" },
+    { "id": "day14", "start_s": 30.6, "end_s": 35.0, "from": 918, "durationInFrames": 132, "label": "DAY 14" },
+    { "id": "loop", "start_s": 35.0, "end_s": 38.0, "from": 1050, "durationInFrames": 90, "label": "RESET" }
+  ],
+  "vo": [
+    {
+      "id": "line-1",
+      "beat": "hook",
+      "text": "What happens to your body if you quit sugar for fourteen days?",
+      "start": 0.0,
+      "end": 3.2
+    },
+    {
+      "id": "line-2",
+      "beat": "day1",
+      "text": "Day one, your blood sugar stops spiking. Without the usual crash, cravings spike hard as your brain asks for quick dopamine.",
+      "start": 3.5,
+      "end": 9.9
+    },
+    {
+      "id": "line-3",
+      "beat": "day3",
+      "text": "By day three, the withdrawal peaks. Headaches and low energy hit because your liver is switching fuel from glucose to stored fat.",
+      "start": 10.3,
+      "end": 16.7
+    },
+    {
+      "id": "line-4",
+      "beat": "day7",
+      "text": "Day seven, your taste buds actually reset. Naturally sweet foods like berries suddenly taste twice as sweet, and brain fog starts clearing.",
+      "start": 17.1,
+      "end": 23.5
+    },
+    {
+      "id": "line-5",
+      "beat": "day10",
+      "text": "By day ten, inflammation drops. Your face looks less puffy, your skin calms down, and your energy stays steady all afternoon.",
+      "start": 23.9,
+      "end": 30.2
+    },
+    {
+      "id": "line-6",
+      "beat": "day14",
+      "text": "Day fourteen, deep sleep improves and your cravings go quiet. Fourteen days to rewire how you feel.",
+      "start": 30.6,
+      "end": 34.8
+    }
+  ]
+}
